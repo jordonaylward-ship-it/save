@@ -77,7 +77,7 @@ button{font-family:inherit}
 .view{display:flex;flex-direction:column;gap:24px}
 
 .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;margin-left:calc(-1 * max(16px,env(safe-area-inset-left,0px)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right,0px)));padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;background:var(--fill);border-radius:9px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;background:var(--fill);border-radius:9px}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--label);font:600 15px/1 var(--font);height:34px;border-radius:7px;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--seg);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 
@@ -88,6 +88,9 @@ button{font-family:inherit}
 .total.over{color:var(--red)}
 .sub{margin:6px 0 0;font-size:15px;color:var(--label2)}
 .menote{margin:10px 0 0;font-size:13px;line-height:1.4;color:var(--label2);text-wrap:pretty}
+.owe{margin:12px 0 0;font-size:20px;font-weight:600;letter-spacing:-.01em;color:var(--tint);font-variant-numeric:tabular-nums;text-wrap:pretty}
+.owe.me{color:var(--red)}
+.owe.even{color:var(--label2)}
 .meter,.bar{height:8px;border-radius:999px;background:var(--fill);overflow:hidden;margin-top:16px}
 .meter span{display:block;height:100%;width:0;background:var(--tint);border-radius:999px}
 .meter.over span{background:var(--red)}
@@ -291,6 +294,7 @@ details[open] summary::after{transform:rotate(45deg)}
     <div class="tabs" role="tablist" aria-label="Accounts">
       <button type="button" role="tab" id="tabMe" aria-selected="true" aria-controls="meView">Personal</button>
       <button type="button" role="tab" id="tabBiz" aria-selected="false" aria-controls="bizView">Business</button>
+      <button type="button" role="tab" id="tabHo" aria-selected="false" aria-controls="hoView">Move</button>
     </div>
   </div>
 
@@ -587,6 +591,112 @@ details[open] summary::after{transform:rotate(45deg)}
   </details>
   <button class="btn ghost" id="bizCopyAll" type="button">Copy everything for Claude</button>
   </section>
+
+  <section class="view" id="hoView" role="tabpanel" aria-labelledby="tabHo" hidden>
+    <header>
+      <p class="eyebrow" id="hoEyebrow">The move</p>
+      <p class="total" id="hoTotal">$0.00</p>
+      <p class="sub" id="hoSub"></p>
+      <p class="owe" id="hoOwe" hidden></p>
+    </header>
+
+    <div class="rule" id="hoRule" hidden></div>
+
+    <section id="hoCashWrap" aria-labelledby="hoCashH" hidden>
+      <h2 class="h" id="hoCashH">Cash on hand</h2>
+      <ul class="pots" id="hoCash"></ul>
+    </section>
+
+    <div class="actions">
+      <button class="btn primary" id="hoBtnAdd" type="button">Add a cost</button>
+      <button class="btn" id="hoBtnPay" type="button">Paid back</button>
+    </div>
+
+    <form class="panel" id="hoAddForm" hidden novalidate>
+      <h2 class="h">Add a cost</h2>
+      <div class="field">
+        <label for="hoAmt">How much</label>
+        <input class="big" id="hoAmt" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+      </div>
+      <div class="field">
+        <label for="hoWhat">What for</label>
+        <input id="hoWhat" autocomplete="off" maxlength="60" placeholder="Removalist">
+      </div>
+      <fieldset>
+        <legend>Who paid</legend>
+        <div class="chips" id="hoWho"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Paid with</legend>
+        <div class="chips" id="hoHow"></div>
+      </fieldset>
+      <fieldset id="hoPoolSet" hidden>
+        <legend>Which cash</legend>
+        <div class="chips" id="hoPool"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Split</legend>
+        <div class="chips" id="hoSplit"></div>
+      </fieldset>
+      <div class="field">
+        <label for="hoDate">When</label>
+        <input id="hoDate" type="date">
+      </div>
+      <p class="err" id="hoErr" hidden></p>
+      <div class="row">
+        <button class="btn primary" id="hoSave" type="submit">Add it</button>
+        <button class="btn ghost" id="hoCancel" type="button">Cancel</button>
+      </div>
+    </form>
+
+    <form class="panel" id="hoPayForm" hidden novalidate>
+      <h2 class="h">Paid back</h2>
+      <fieldset>
+        <legend>Who paid who</legend>
+        <div class="chips" id="hoPayFrom"></div>
+      </fieldset>
+      <div class="field">
+        <label for="hoPayAmt">How much</label>
+        <input class="big" id="hoPayAmt" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+      </div>
+      <fieldset>
+        <legend>Paid with</legend>
+        <div class="chips" id="hoPayHow"></div>
+      </fieldset>
+      <fieldset id="hoPayPoolSet" hidden>
+        <legend>Which cash</legend>
+        <div class="chips" id="hoPayPool"></div>
+      </fieldset>
+      <div class="field">
+        <label for="hoPayDate">When</label>
+        <input id="hoPayDate" type="date">
+      </div>
+      <p class="err" id="hoPayErr" hidden></p>
+      <div class="row">
+        <button class="btn primary" id="hoPaySave" type="submit">Log it</button>
+        <button class="btn ghost" id="hoPayCancel" type="button">Cancel</button>
+      </div>
+    </form>
+
+    <section class="hist-wrap" aria-labelledby="hoListH">
+      <h2 class="h" id="hoListH">Everything so far</h2>
+      <ul class="hist" id="hoList"></ul>
+      <p class="hint prev" id="hoBy" hidden></p>
+    </section>
+
+    <details id="hoSetupBox">
+      <summary>Setup</summary>
+      <div class="setup">
+        <h3 class="h">Cash you're holding</h3>
+        <p class="hint">Each bundle of cash and what it started at. A cost paid with cash comes off it.</p>
+        <div id="hoCashEdit"></div>
+        <button class="btn ghost small" id="hoAddCash" type="button">Add cash</button>
+        <p class="err" id="hoSetupErr" hidden></p>
+        <button class="btn primary" id="hoSaveSetup" type="button">Save setup</button>
+      </div>
+    </details>
+    <button class="btn ghost" id="hoCopyAll" type="button">Copy everything for Claude</button>
+  </section>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -787,6 +897,7 @@ details[open] summary::after{transform:rotate(45deg)}
     if (!$("panelOut").hidden) renderOut();
     renderSetup();
     renderMe();
+    try { renderHo(); } catch (e) {}
     const ready = !!(movesCol && gotSetup && gotMoves && setup && pots().length);
     $("btnIn").disabled = !ready;
     $("btnOut").disabled = !ready;
@@ -1616,7 +1727,7 @@ details[open] summary::after{transform:rotate(45deg)}
       const raw = owner() ? localStorage.getItem(KEY) : null;
       if (raw) {
         const s = JSON.parse(raw);
-        if (s && s.setup && Array.isArray(s.setup.pots)) state = { setup: s.setup, moves: s.moves || {}, personal: s.personal || null };
+        if (s && s.setup && Array.isArray(s.setup.pots)) state = withHouse({ setup: s.setup, moves: s.moves || {}, personal: s.personal || null }, s.house);
       }
       localStorage.setItem(KEY + ".t", "1");
       localStorage.removeItem(KEY + ".t");
@@ -1797,7 +1908,7 @@ details[open] summary::after{transform:rotate(45deg)}
     let s = null;
     try { s = JSON.parse(d.json); } catch (e) { return false; }
     if (!s || !s.setup || !Array.isArray(s.setup.pots) || !s.moves || typeof s.moves !== "object") return false;
-    state = { setup: s.setup, moves: s.moves, personal: s.personal && Array.isArray(s.personal.bills) ? s.personal : meBlank(s.setup) };
+    state = withHouse({ setup: s.setup, moves: s.moves, personal: s.personal && Array.isArray(s.personal.bills) ? s.personal : meBlank(s.setup) }, s.house);
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     cloud.rev = Number(d.rev) || 0;
     if (d.dev === cloud.dev) cloud.seq = Math.max(cloud.seq, Number(d.seq) || 0);
@@ -2044,7 +2155,7 @@ details[open] summary::after{transform:rotate(45deg)}
         if (!s || !s.setup || !Array.isArray(s.setup.pots) || !s.moves || typeof s.moves !== "object") return "error: that isn't Pay Day Pots data";
         if (o.baseRev != null && (Number(o.baseRev) !== cloud.rev || cloudDirty())) return "stale: the app is at rev " + cloud.rev + (cloudDirty() ? " with changes still saving" : "");
         const before = JSON.stringify(state);
-        state = { setup: s.setup, moves: s.moves, personal: s.personal && Array.isArray(s.personal.bills) ? s.personal : state.personal };
+        state = withHouse({ setup: s.setup, moves: s.moves, personal: s.personal && Array.isArray(s.personal.bills) ? s.personal : state.personal }, hoOk(s.house) ? s.house : state.house);
         try { persist(); } catch (e) { state = JSON.parse(before); return "error: couldn't save"; }
         setupDirty = false; meDirty = false; firstRun = false;
         ensureWeek();
@@ -2107,6 +2218,37 @@ details[open] summary::after{transform:rotate(45deg)}
         if (!note) return "error: no message";
         toast(note);
         return "ok";
+      }
+      if (kind === "house") {
+        // Costs and paybacks for the move, and the cash bundles. cash, when there, replaces the bundles: id, name and start in cents.
+        // items are costs: date, amount in cents, note, who me or them, how bank, cash or card, split half, me or them, pool for cash.
+        // pays are paybacks: date, amount in cents, from them or me, how bank or cash, pool. Each one is keyed by this file's name, so it can't double up.
+        const items = Array.isArray(o.items) ? o.items : [], pays = Array.isArray(o.pays) ? o.pays : [];
+        const cash = Array.isArray(o.cash) ? o.cash : null;
+        const when = (x) => (isYmd(x.date) ? x.date : ymd(new Date(typeof o.at === "string" && !Number.isNaN(Date.parse(o.at)) ? o.at : Date.now())));
+        const at = typeof o.at === "string" && !Number.isNaN(Date.parse(o.at)) ? new Date(o.at).toISOString() : new Date().toISOString();
+        let n = 0;
+        const r = opSave(() => {
+          hoEnsure();
+          if (cash) state.house.cash = cash.filter((c) => c && typeof c === "object").map((c, i) => ({ id: typeof c.id === "string" && c.id ? c.id : "c" + i, name: String(c.name || "Cash").slice(0, 30), start: Math.max(0, Math.round(Number(c.start) || 0)) }));
+          items.forEach((x, i) => {
+            const amt = Math.round(Number(x && x.amount));
+            if (!(amt > 0)) return;
+            const rec = { date: when(x), at: at, amount: amt, note: String(x.note || "").trim().slice(0, 60), who: x.who === "them" ? "them" : "me", how: x.how === "cash" || x.how === "card" ? x.how : "bank", split: x.split === "me" || x.split === "them" ? x.split : "half" };
+            if (typeof x.pool === "string" && x.pool) rec.pool = x.pool;
+            state.house.items["c" + id + "-" + i] = rec; n += 1;
+          });
+          pays.forEach((x, i) => {
+            const amt = Math.round(Number(x && x.amount));
+            if (!(amt > 0)) return;
+            const rec = { date: when(x), at: at, amount: amt, from: x.from === "me" ? "me" : "them", how: x.how === "cash" ? "cash" : "bank" };
+            if (typeof x.pool === "string" && x.pool) rec.pool = x.pool;
+            state.house.pays["p" + id + "-" + i] = rec; n += 1;
+          });
+        }, null);
+        // The message is worked out after the lines are counted.
+        if (r === "ok") { const m = note || (n ? "Claude added " + n + (n === 1 ? " line" : " lines") + " to " + HOT() + "." : cash ? "Claude set your cash for " + HOT() + "." : ""); if (m) toast(m); }
+        return r;
       }
       return "skipped: don't know that one";
     } catch (e) { return "error: " + ((e && e.message) || "failed"); }
@@ -2282,7 +2424,7 @@ details[open] summary::after{transform:rotate(45deg)}
   }
 
   // Everything the app shows and everything it holds, as text, so it can be pasted into a chat in one go instead of screenshots.
-  const APP_VERSION = "21 Nov 2026, v18";
+  const APP_VERSION = "11 Dec 2026, v19";
   function allText(noData) {
     const out = [];
     const add = (x) => { if (x != null && String(x).trim() !== "") out.push(String(x)); };
@@ -2344,6 +2486,24 @@ details[open] summary::after{transform:rotate(45deg)}
       const mv = moves.slice().sort((x, y) => String(y.at).localeCompare(String(x.at)));
       add("History, newest first: " + (mv.map((m) => m.date + " " + m.kind + " " + money(m.amount) + " " + Object.keys(m.split || {}).map((k) => potName(k) + " " + money(m.split[k])).join(", ") + (m.taxMove && Number(m.taxMove.amount) > 0 ? ", tax moved " + money(m.taxMove.amount) : "") + (m.note ? ", " + m.note : "") + (m.void ? ", UNDONE" : "")).join(" // ") || "nothing"));
     } catch (e) { add("Business part failed: " + (e && e.message)); }
+    try {
+      const hs = hoSums();
+      gap();
+      add("MOVE, WHAT THE SCREEN SHOWS");
+      add(HOT() + ": " + tx("hoTotal"));
+      add(tx("hoSub"));
+      add(tx("hoOwe"));
+      Array.from($("hoRule").children).forEach((x) => add(x.textContent.replace(/\s+/g, " ").trim()));
+      const cr = hoCashRows();
+      if (cr.length) add("Cash on hand: " + cr.map((r) => r.name + " " + money(r.left) + " left of " + money(r.start)).join(" // "));
+      add("Everything so far: " + (rows("hoList").join(" // ") || "nothing"));
+      add(tx("hoBy"));
+      gap();
+      add("MOVE, THE NUMBERS BEHIND IT");
+      add("Total " + money(hs.total) + ", halves " + money(hs.half) + ", just yours " + money(hs.mine) + ", just " + HP() + "'s " + money(hs.theirs) + ". Your share " + money(hs.myShare) + ", " + HP() + "'s share " + money(hs.theirShare) + ". You paid " + money(hs.paidMe) + ", " + HP() + " paid " + money(hs.paidThem) + ". Paid back: " + HP() + " to you " + money(hs.backThem) + ", you to " + HP() + " " + money(hs.backMe) + ". Owed " + money(hs.owe) + (hs.owe < 0 ? " by you." : " to you."));
+      add("Costs, newest first: " + (hoItems().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at))).map((x) => x.date + " " + money(hoAmt(x)) + (x.note ? " " + x.note : "") + ", " + hoWhoName(hoWhoOf(x), true) + ", " + hoHowName(hoHowOf(x)) + (x.pool ? " " + hoPoolName(x.pool) : "") + ", " + hoSplitName(hoSplitOf(x))).join(" // ") || "nothing"));
+      add("Paid back, newest first: " + (hoPays().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((p) => p.date + " " + money(hoAmt(p)) + " " + (p.from === "them" ? HP() + " to you" : "you to " + HP()) + ", " + hoHowName(hoHowOf(p))).join(" // ") || "nothing"));
+    } catch (e) { add("Move part failed: " + (e && e.message)); }
     if (!noData) {
       gap();
       add("DATA");
@@ -2406,7 +2566,7 @@ details[open] summary::after{transform:rotate(45deg)}
     }
     restoreArmed = 0;
     rb.textContent = "Restore";
-    guarded(() => { state.setup = data.setup; state.moves = data.moves || {}; if (data.personal && Array.isArray(data.personal.bills)) state.personal = data.personal; })
+    guarded(() => { state.setup = data.setup; state.moves = data.moves || {}; if (data.personal && Array.isArray(data.personal.bills)) state.personal = data.personal; if (hoOk(data.house)) state.house = data.house; else delete state.house; })
       .then(() => { $("restoreText").value = ""; setupDirty = false; meDirty = false; firstRun = false; setStatus(""); toast("Restored."); ensureWeek(); emit(); })
       .catch(failToast);
   }
@@ -3257,13 +3417,281 @@ details[open] summary::after{transform:rotate(45deg)}
       })
       .catch(failToast);
   }
+  // The move. Costs shared with a partner, paid by either of them from a bank, cash or a card, and split in halves unless a cost is marked
+  // as one person's only. Lives in state.house and touches nothing else: not the weekly money, not the pots. The partner's name and the title
+  // come from the private settings, names.partner and names.move. Cash bundles in house.cash are name and start in cents, so a cost paid
+  // with cash comes off one. Money paid back between the two of them is kept in house.pays.
+  const HP = () => nm("partner", "Partner");
+  const HOT = () => nm("move", "The move");
+  const hoBlank = () => ({ v: 1, cash: [], items: {}, pays: {} });
+  const hoOk = (h) => !!(h && typeof h === "object" && !Array.isArray(h) && h.items && typeof h.items === "object");
+  // Nothing is written for the move until the first cost, payback or cash bundle goes in. Until then the screen reads from an empty one.
+  const H = () => { const h = state.house; if (!hoOk(h)) return hoBlank(); if (!Array.isArray(h.cash)) h.cash = []; if (!h.pays || typeof h.pays !== "object") h.pays = {}; return h; };
+  function hoEnsure() { if (!hoOk(state.house)) state.house = hoBlank(); H(); }
+  // The saved data only carries house once there is one, so a phone that never used the move saves exactly what it did before.
+  const withHouse = (st, h) => { if (hoOk(h)) st.house = h; return st; };
+  const hoAmt = (x) => Math.max(0, Math.round(Number(x && x.amount) || 0));
+  const hoWhoOf = (x) => (x && x.who === "them" ? "them" : "me");
+  const hoHowOf = (x) => (x && (x.how === "cash" || x.how === "card") ? x.how : "bank");
+  const hoSplitOf = (x) => (x && (x.split === "me" || x.split === "them") ? x.split : "half");
+  const hoItems = () => Object.keys(H().items).map((id) => Object.assign({ id: id }, H().items[id])).filter((x) => !x.void && hoAmt(x) > 0);
+  const hoPays = () => Object.keys(H().pays).map((id) => Object.assign({ id: id }, H().pays[id])).filter((x) => !x.void && hoAmt(x) > 0);
+  const hoPools = () => H().cash.filter((c) => c && typeof c === "object" && typeof c.id === "string" && c.id);
+  const hoPoolName = (id) => (hoPools().find((c) => c.id === id) || {}).name || "Cash";
+  const hoWhoName = (who, cap) => (who === "them" ? HP() : cap ? "You" : "you");
+  const hoHowName = (how) => (how === "cash" ? "cash" : how === "card" ? "card" : "bank");
+  const hoSplitName = (sp) => (sp === "me" ? "just yours" : sp === "them" ? "just " + HP() + "'s" : "halves");
+  function hoSums() {
+    const s = { total: 0, half: 0, mine: 0, theirs: 0, paidMe: 0, paidThem: 0, bank: 0, cash: 0, card: 0, cashMe: 0, cashThem: 0, back: 0, backThem: 0, backMe: 0, n: 0 };
+    hoItems().forEach((x) => {
+      const a = hoAmt(x), who = hoWhoOf(x), how = hoHowOf(x), sp = hoSplitOf(x);
+      s.total += a; s.n += 1;
+      if (sp === "me") s.mine += a; else if (sp === "them") s.theirs += a; else s.half += a;
+      if (who === "them") s.paidThem += a; else s.paidMe += a;
+      s[how] += a;
+      if (how === "cash") { if (who === "them") s.cashThem += a; else s.cashMe += a; }
+    });
+    s.myShare = Math.round(s.half / 2) + s.mine;
+    s.theirShare = s.half - Math.round(s.half / 2) + s.theirs;
+    // What has been paid back, counted from their side: money they gave you counts up, money you gave them counts down.
+    hoPays().forEach((p) => { if (p.from === "them") s.backThem += hoAmt(p); else s.backMe += hoAmt(p); });
+    s.back = s.backThem - s.backMe;
+    // Above zero they owe you, below zero you owe them.
+    s.owe = (s.paidMe - s.myShare) - s.back;
+    return s;
+  }
+  // Each cash bundle: what it started at, what has gone out of it on costs, what came back into it, and what is left.
+  function hoCashRows() {
+    const out = hoPools().map((c) => ({ id: c.id, name: typeof c.name === "string" && c.name.trim() ? c.name.trim() : "Cash", start: Math.max(0, Math.round(Number(c.start) || 0)), out: 0, back: 0 }));
+    const by = {};
+    out.forEach((r) => { by[r.id] = r; });
+    const first = out[0] ? out[0].id : null;
+    hoItems().forEach((x) => { if (hoWhoOf(x) !== "me" || hoHowOf(x) !== "cash") return; const r = by[x.pool] || by[first]; if (r) r.out += hoAmt(x); });
+    hoPays().forEach((p) => { if (hoHowOf(p) !== "cash") return; const r = by[p.pool] || by[first]; if (!r) return; if (p.from === "them") r.back += hoAmt(p); else r.out += hoAmt(p); });
+    out.forEach((r) => { r.left = r.start - r.out + r.back; });
+    return out;
+  }
+  let hoWho = "me", hoHow = "bank", hoPool = "", hoSplit = "half", hoOpen = null, hoPayFrom = "them", hoPayHow = "bank", hoPayPool = "", hoCashDraft = null;
+  function hoChips(id, picks, cur, set) {
+    const box = $(id);
+    box.textContent = "";
+    picks.forEach((p) => {
+      const b = el("button", "chip", p.name);
+      b.type = "button";
+      b.setAttribute("aria-pressed", cur === p.id ? "true" : "false");
+      b.addEventListener("click", () => { set(p.id); renderHoForms(); });
+      box.append(b);
+    });
+  }
+  function renderHoForms() {
+    const pools = hoPools();
+    hoChips("hoWho", [{ id: "me", name: "Me" }, { id: "them", name: HP() }], hoWho, (v) => { hoWho = v; });
+    hoChips("hoHow", [{ id: "bank", name: "Bank" }, { id: "cash", name: "Cash" }, { id: "card", name: "Card" }], hoHow, (v) => { hoHow = v; });
+    const needPool = hoWho === "me" && hoHow === "cash" && pools.length > 1;
+    $("hoPoolSet").hidden = !needPool;
+    if (needPool) { if (!pools.some((c) => c.id === hoPool)) hoPool = pools[0].id; hoChips("hoPool", pools.map((c) => ({ id: c.id, name: hoPoolName(c.id) })), hoPool, (v) => { hoPool = v; }); }
+    hoChips("hoSplit", [{ id: "half", name: "Halves" }, { id: "me", name: "Just mine" }, { id: "them", name: "Just " + HP() + "'s" }], hoSplit, (v) => { hoSplit = v; });
+    hoChips("hoPayFrom", [{ id: "them", name: HP() + " paid me" }, { id: "me", name: "I paid " + HP() }], hoPayFrom, (v) => { hoPayFrom = v; });
+    hoChips("hoPayHow", [{ id: "bank", name: "Bank" }, { id: "cash", name: "Cash" }], hoPayHow, (v) => { hoPayHow = v; });
+    const needPayPool = hoPayHow === "cash" && pools.length > 1;
+    $("hoPayPoolSet").hidden = !needPayPool;
+    if (needPayPool) { if (!pools.some((c) => c.id === hoPayPool)) hoPayPool = pools[0].id; hoChips("hoPayPool", pools.map((c) => ({ id: c.id, name: hoPoolName(c.id) })), hoPayPool, (v) => { hoPayPool = v; }); }
+  }
+  function renderHo() {
+    const s = hoSums();
+    $("hoEyebrow").textContent = HOT();
+    $("hoTotal").textContent = money(s.total);
+    $("hoSub").textContent = s.n ? "You paid " + money(s.paidMe) + ". " + HP() + " paid " + money(s.paidThem) + "." : "Nothing in yet. Add each cost as it happens.";
+    const owe = $("hoOwe");
+    owe.hidden = !s.n;
+    owe.className = "owe" + (s.owe < 0 ? " me" : s.owe === 0 ? " even" : "");
+    owe.textContent = s.owe > 0 ? HP() + " owes you " + money(s.owe) + "." : s.owe < 0 ? "You owe " + HP() + " " + money(-s.owe) + "." : "You're square.";
+    // The card says how the number above was worked out, in one line each.
+    const rule = $("hoRule");
+    rule.textContent = "";
+    const line = (parts) => { const p = el("p"); parts.forEach((x) => p.append(typeof x === "string" ? document.createTextNode(x) : el("b", null, x.b))); rule.append(p); };
+    if (s.n) {
+      if (s.half > 0 && !s.mine && !s.theirs) line(["Halves. ", { b: money(s.total) }, " split two ways is ", { b: money(s.myShare) }, " each."]);
+      else line(["Your share is ", { b: money(s.myShare) }, ", " + HP() + "'s is ", { b: money(s.theirShare) }, "."]);
+      const gapMe = s.paidMe - s.myShare;
+      if (gapMe > 0) line(["You've paid ", { b: money(s.paidMe) }, ", that's ", { b: money(gapMe) }, " over your share."]);
+      else if (gapMe < 0) line([HP() + " has paid ", { b: money(s.paidThem) }, ", that's ", { b: money(-gapMe) }, " over " + HP() + "'s share."]);
+      else line(["You've each paid your share."]);
+      if (s.backThem > 0) line([HP() + " has paid you ", { b: money(s.backThem) }, " so far."]);
+      if (s.backMe > 0) line(["You've paid " + HP() + " ", { b: money(s.backMe) }, " so far."]);
+    }
+    rule.hidden = !rule.childNodes.length;
+    // Cash on hand.
+    const rows = hoCashRows();
+    $("hoCashWrap").hidden = !rows.length;
+    const ul = $("hoCash");
+    ul.textContent = "";
+    rows.forEach((r, i) => {
+      const li = el("li", "pot");
+      li.style.setProperty("--c", cVar(COLORS[i % COLORS.length]));
+      const note = el("span", "note");
+      note.setAttribute("aria-hidden", "true");
+      const main = el("div", "pmain");
+      main.append(el("span", "pname", r.name), el("span", "pmeta", "Started at " + money(r.start) + (r.out ? ", " + money(r.out) + " gone" : "") + (r.back ? ", " + money(r.back) + " back in" : "")));
+      li.append(note, main, el("span", "pbal", money(r.left)));
+      ul.append(li);
+    });
+    // Everything so far, newest first, costs and paybacks together.
+    const list = $("hoList");
+    list.textContent = "";
+    const all = hoItems().map((x) => Object.assign({ pay: false }, x)).concat(hoPays().map((p) => Object.assign({ pay: true }, p)))
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)) || String(b.id).localeCompare(String(a.id)));
+    if (!all.length) list.append(el("li", "hempty", "Nothing yet. Tap Add a cost when either of you pays for something."));
+    all.forEach((x) => list.append(hoRow(x)));
+    const by = $("hoBy");
+    by.hidden = !s.n;
+    if (s.n) {
+      const parts = [];
+      if (s.bank) parts.push("bank " + money(s.bank));
+      if (s.cash) parts.push("cash " + money(s.cash) + (s.cashMe && s.cashThem ? ", yours " + money(s.cashMe) + " and " + HP() + "'s " + money(s.cashThem) : s.cashThem ? ", all " + HP() + "'s" : ""));
+      if (s.card) parts.push("card " + money(s.card));
+      by.textContent = "Paid with: " + parts.join(" · ") + ".";
+    }
+    renderHoForms();
+    renderHoSetup();
+  }
+  function hoRow(x) {
+    const li = el("li", "hitem");
+    const btn = el("button", "hrow");
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", hoOpen === x.id ? "true" : "false");
+    const left = el("div", "hleft");
+    const right = el("div", "hright");
+    if (x.pay) {
+      left.append(el("span", "htitle", x.from === "them" ? HP() + " paid you" : "You paid " + HP()), el("span", "hsub", niceDate(x.date) + " · " + hoHowName(hoHowOf(x)) + (hoHowOf(x) === "cash" && hoPools().length > 1 ? ", " + hoPoolName(x.pool || hoPools()[0].id) : "")));
+      right.append(el("span", "hamt in", (x.from === "them" ? "+" : "") + money(hoAmt(x))), el("span", "hdir", "paid back"));
+    } else {
+      const who = hoWhoOf(x), how = hoHowOf(x);
+      left.append(el("span", "htitle", x.note || "Cost"), el("span", "hsub", niceDate(x.date) + " · " + hoWhoName(who, true) + " · " + hoHowName(how) + (who === "me" && how === "cash" && hoPools().length > 1 ? ", " + hoPoolName(x.pool || hoPools()[0].id) : "")));
+      right.append(el("span", "hamt", money(hoAmt(x))), el("span", "hdir", hoSplitName(hoSplitOf(x))));
+    }
+    btn.append(left, right);
+    btn.addEventListener("click", () => { hoOpen = hoOpen === x.id ? null : x.id; renderHo(); });
+    li.append(btn);
+    if (hoOpen === x.id) {
+      const d = el("div", "hdetail");
+      const del = el("button", "btn small danger", "Delete");
+      del.type = "button";
+      del.addEventListener("click", () => {
+        hoOpen = null;
+        guarded(() => { if (x.pay) delete state.house.pays[x.id]; else delete state.house.items[x.id]; }).then(() => toast("Deleted.")).catch(failToast);
+      });
+      d.append(del);
+      li.append(d);
+    }
+    return li;
+  }
+  function hoShowErr(id, msg) { const e = $(id); e.textContent = msg || ""; e.hidden = !msg; }
+  function hoAdd() {
+    const amt = parseMoney($("hoAmt").value);
+    if (!amt || amt <= 0) { hoShowErr("hoErr", "Type how much it was, like 120.50."); return; }
+    const date = isYmd($("hoDate").value) ? $("hoDate").value : today();
+    const pools = hoPools();
+    const rec = { date: date, at: new Date().toISOString(), amount: amt, note: $("hoWhat").value.trim().slice(0, 60), who: hoWho, how: hoHow, split: hoSplit };
+    if (hoWho === "me" && hoHow === "cash" && pools.length) rec.pool = pools.length > 1 && pools.some((c) => c.id === hoPool) ? hoPool : pools[0].id;
+    const id = newId();
+    guarded(() => { hoEnsure(); state.house.items[id] = rec; })
+      .then(() => {
+        $("hoAmt").value = ""; $("hoWhat").value = ""; hoShowErr("hoErr", "");
+        $("hoAddForm").hidden = true;
+        const s = hoSums();
+        toast("Added " + money(amt) + (rec.note ? ", " + rec.note : "") + ". " + (s.owe > 0 ? HP() + " owes you " + money(s.owe) + "." : s.owe < 0 ? "You owe " + HP() + " " + money(-s.owe) + "." : "You're square."));
+      })
+      .catch(failToast);
+  }
+  function hoPay() {
+    const amt = parseMoney($("hoPayAmt").value);
+    if (!amt || amt <= 0) { hoShowErr("hoPayErr", "Type how much, like 250."); return; }
+    const date = isYmd($("hoPayDate").value) ? $("hoPayDate").value : today();
+    const pools = hoPools();
+    const rec = { date: date, at: new Date().toISOString(), amount: amt, from: hoPayFrom, how: hoPayHow };
+    if (hoPayHow === "cash" && pools.length) rec.pool = pools.length > 1 && pools.some((c) => c.id === hoPayPool) ? hoPayPool : pools[0].id;
+    const id = newId();
+    guarded(() => { hoEnsure(); state.house.pays[id] = rec; })
+      .then(() => {
+        $("hoPayAmt").value = ""; hoShowErr("hoPayErr", "");
+        $("hoPayForm").hidden = true;
+        const s = hoSums();
+        toast("Logged. " + (s.owe > 0 ? HP() + " still owes you " + money(s.owe) + "." : s.owe < 0 ? "You still owe " + HP() + " " + money(-s.owe) + "." : "You're square."));
+      })
+      .catch(failToast);
+  }
+  // Setup: the cash bundles. The draft is kept until Save setup, so typing doesn't save half a row.
+  function renderHoSetup() {
+    if (!hoCashDraft) hoCashDraft = hoPools().map((c) => ({ id: c.id, name: typeof c.name === "string" ? c.name : "", start: centsToInput(Math.round(Number(c.start) || 0)) }));
+    const box = $("hoCashEdit");
+    box.textContent = "";
+    hoCashDraft.forEach((c, i) => {
+      const row = el("div", "billrow");
+      const two = el("div", "two");
+      const f1 = el("div", "field");
+      const l1 = el("label", null, "What it's called");
+      const n = el("input");
+      n.value = c.name; n.placeholder = "Cash"; n.maxLength = 30; n.autocomplete = "off";
+      l1.htmlFor = n.id = "hoCashName" + i;
+      n.addEventListener("input", () => { c.name = n.value; });
+      f1.append(l1, n);
+      const f2 = el("div", "field");
+      const l2 = el("label", null, "Started at");
+      const a = el("input");
+      a.value = c.start; a.placeholder = "$0.00"; a.inputMode = "decimal"; a.autocomplete = "off";
+      l2.htmlFor = a.id = "hoCashStart" + i;
+      a.addEventListener("input", () => { c.start = a.value; });
+      f2.append(l2, a);
+      two.append(f1, f2);
+      const rm = el("button", "link danger", "Remove");
+      rm.type = "button";
+      rm.addEventListener("click", () => { hoCashDraft.splice(i, 1); renderHoSetup(); });
+      row.append(two, rm);
+      box.append(row);
+    });
+  }
+  function hoAddCash() { renderHoSetup(); hoCashDraft.push({ id: newId(), name: "", start: "" }); renderHoSetup(); }
+  function hoSaveSetup() {
+    renderHoSetup();
+    const out = [];
+    for (const c of hoCashDraft) {
+      const start = c.start.trim() ? parseMoney(c.start) : 0;
+      if (start === null) { hoShowErr("hoSetupErr", "Type the amount like 3000 or 470.50."); return; }
+      out.push({ id: c.id, name: c.name.trim().slice(0, 30) || "Cash", start: start });
+    }
+    guarded(() => { hoEnsure(); state.house.cash = out; })
+      .then(() => { hoShowErr("hoSetupErr", ""); hoCashDraft = null; toast("Saved."); })
+      .catch(failToast);
+  }
+  $("hoBtnAdd").addEventListener("click", () => {
+    $("hoPayForm").hidden = true;
+    const f = $("hoAddForm");
+    f.hidden = !f.hidden;
+    if (!f.hidden) { if (!$("hoDate").value) $("hoDate").value = today(); renderHoForms(); $("hoAmt").focus(); }
+  });
+  $("hoBtnPay").addEventListener("click", () => {
+    $("hoAddForm").hidden = true;
+    const f = $("hoPayForm");
+    f.hidden = !f.hidden;
+    if (!f.hidden) { if (!$("hoPayDate").value) $("hoPayDate").value = today(); renderHoForms(); $("hoPayAmt").focus(); }
+  });
+  $("hoCancel").addEventListener("click", () => { $("hoAddForm").hidden = true; });
+  $("hoPayCancel").addEventListener("click", () => { $("hoPayForm").hidden = true; });
+  $("hoAddForm").addEventListener("submit", (e) => { e.preventDefault(); hoAdd(); });
+  $("hoPayForm").addEventListener("submit", (e) => { e.preventDefault(); hoPay(); });
+  $("hoAddCash").addEventListener("click", hoAddCash);
+  $("hoSaveSetup").addEventListener("click", hoSaveSetup);
+
   function showTab(which) {
-    const mine = which !== "biz";
-    $("meView").hidden = !mine;
-    $("bizView").hidden = mine;
-    $("tabMe").setAttribute("aria-selected", mine ? "true" : "false");
-    $("tabBiz").setAttribute("aria-selected", mine ? "false" : "true");
-    try { localStorage.setItem(KEY + ".tab", mine ? "me" : "biz"); } catch (e) {}
+    const w = which === "biz" || which === "ho" ? which : "me";
+    $("meView").hidden = w !== "me";
+    $("bizView").hidden = w !== "biz";
+    $("hoView").hidden = w !== "ho";
+    $("tabMe").setAttribute("aria-selected", w === "me" ? "true" : "false");
+    $("tabBiz").setAttribute("aria-selected", w === "biz" ? "true" : "false");
+    $("tabHo").setAttribute("aria-selected", w === "ho" ? "true" : "false");
+    try { localStorage.setItem(KEY + ".tab", w); } catch (e) {}
   }
 
   $("btnIn").addEventListener("click", () => {
@@ -3297,6 +3725,7 @@ details[open] summary::after{transform:rotate(45deg)}
   $("copyBackup").addEventListener("click", copyBackup);
   $("meCopyAll").addEventListener("click", copyAll);
   $("bizCopyAll").addEventListener("click", copyAll);
+  $("hoCopyAll").addEventListener("click", copyAll);
   $("appVer").textContent = "App updated " + APP_VERSION + ".";
   $("doRestore").addEventListener("click", restoreBackup);
   document.addEventListener("visibilitychange", () => {
@@ -3490,6 +3919,7 @@ details[open] summary::after{transform:rotate(45deg)}
 
   $("tabMe").addEventListener("click", () => { showTab("me"); window.scrollTo(0, 0); });
   $("tabBiz").addEventListener("click", () => { showTab("biz"); window.scrollTo(0, 0); });
+  $("tabHo").addEventListener("click", () => { showTab("ho"); window.scrollTo(0, 0); });
   $("meAmt").addEventListener("input", () => renderMeVerdict(meWeek()));
   $("meSpendForm").addEventListener("submit", (e) => { e.preventDefault(); meLog("spend"); });
   $("meGot").addEventListener("click", () => meLog("in"));
