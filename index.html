@@ -81,7 +81,7 @@ button{font-family:inherit}
 .tabs button{appearance:none;border:0;background:transparent;color:var(--label);font:600 15px/1 var(--font);height:34px;border-radius:7px;cursor:pointer}
 .tabs button[aria-selected="true"]{background:var(--seg);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
 
-.view > header{display:flex;flex-direction:column;padding:4px 4px 0}
+.view > header,.loan > header,.hoold > header{display:flex;flex-direction:column;padding:4px 4px 0}
 .eyebrow{margin:0;font-size:15px;font-weight:500;color:var(--label2)}
 .total{margin:4px 0 0;font:700 clamp(44px,13vw,58px)/1.05 var(--rounded);letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .total.loading{opacity:.3}
@@ -267,6 +267,13 @@ details[open] summary::after{transform:rotate(45deg)}
   .dots.shake{animation:shake .35s}
 }
 @keyframes shake{20%{transform:translateX(-10px)}40%{transform:translateX(10px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+.loan{display:flex;flex-direction:column;gap:18px}
+.loan[hidden]{display:none}
+.loan .pbal{font-size:24px}
+.loan .pname{font-size:17px}
+.loan .btn.primary{width:100%}
+.hoold{display:flex;flex-direction:column;gap:inherit}
+.hoold[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -593,6 +600,54 @@ details[open] summary::after{transform:rotate(45deg)}
   </section>
 
   <section class="view" id="hoView" role="tabpanel" aria-labelledby="tabHo" hidden>
+    <div class="loan" id="loWrap" hidden>
+      <header>
+        <p class="eyebrow" id="loEyebrow"></p>
+        <p class="total" id="loTotal">$0.00</p>
+        <p class="sub" id="loSub"></p>
+      </header>
+      <section aria-labelledby="loPartsH">
+        <h2 class="h" id="loPartsH">Where it goes back to</h2>
+        <ul class="pots" id="loParts"></ul>
+      </section>
+      <button class="btn primary" id="loBtn" type="button">I paid some back</button>
+      <form class="panel" id="loForm" hidden novalidate>
+        <h2 class="h">I paid some back</h2>
+        <div class="field">
+          <label for="loAmt">How much</label>
+          <input class="big" id="loAmt" inputmode="decimal" autocomplete="off" placeholder="$0.00">
+        </div>
+        <fieldset>
+          <legend>Which account did it go into</legend>
+          <div class="chips" id="loTo"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Where did it come from</legend>
+          <div class="chips" id="loHow"></div>
+        </fieldset>
+        <fieldset id="loPoolSet" hidden>
+          <legend>Which cash</legend>
+          <div class="chips" id="loPool"></div>
+        </fieldset>
+        <div class="field">
+          <label for="loDate">When</label>
+          <input id="loDate" type="date">
+        </div>
+        <p class="hint">It won't come off your weekly spending money. Log it the same day so the morning bank check knows what it was.</p>
+        <p class="err" id="loErr" hidden></p>
+        <div class="row">
+          <button class="btn primary" id="loSave" type="submit">Log it</button>
+          <button class="btn ghost" id="loCancel" type="button">Cancel</button>
+        </div>
+      </form>
+      <section class="hist-wrap" aria-labelledby="loListH">
+        <h2 class="h" id="loListH">Paid back so far</h2>
+        <ul class="hist" id="loList"></ul>
+      </section>
+      <p class="sub" id="loOwe" hidden></p>
+      <button class="btn ghost" id="loMove" type="button" aria-expanded="false" aria-controls="hoOld">See the move costs</button>
+    </div>
+    <div class="hoold" id="hoOld">
     <header>
       <p class="eyebrow" id="hoEyebrow">The move</p>
       <p class="total" id="hoTotal">$0.00</p>
@@ -695,6 +750,7 @@ details[open] summary::after{transform:rotate(45deg)}
         <button class="btn primary" id="hoSaveSetup" type="button">Save setup</button>
       </div>
     </details>
+    </div>
     <button class="btn ghost" id="hoCopyAll" type="button">Copy everything for Claude</button>
   </section>
 </main>
@@ -981,7 +1037,7 @@ details[open] summary::after{transform:rotate(45deg)}
     const needTax = Math.max(0, Math.round(Number(st.tax)) || 0), needPots = Math.max(0, Math.round(Number(st.pots)) || 0);
     let tax = 0, other = 0;
     moves.forEach((m) => {
-      if (m.void || m.kind !== "in" || !(m.date >= st.from)) return;
+      if (m.void || m.loan || m.kind !== "in" || !(m.date >= st.from)) return;
       Object.keys(m.split || {}).forEach((k) => { const v = Number(m.split[k]) || 0; if (k === taxPot) tax += v; else other += v; });
     });
     const out = [];
@@ -1074,7 +1130,7 @@ details[open] summary::after{transform:rotate(45deg)}
   const isYmd = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ""));
   function potMoneySince(from) {
     const t = today();
-    return moves.some((m) => !m.void && m.kind === "in" && m.date >= from && m.date <= t && Object.keys(m.split || {}).some((k) => k !== TAX_ID && k !== weeklyTarget()));
+    return moves.some((m) => !m.void && !m.loan && m.kind === "in" && m.date >= from && m.date <= t && Object.keys(m.split || {}).some((k) => k !== TAX_ID && k !== weeklyTarget()));
   }
   function lumpsLeft(by) {
     const t = today();
@@ -1230,6 +1286,7 @@ details[open] summary::after{transform:rotate(45deg)}
   async function setVoid(id, v) {
     const m = moves.find((x) => x.id === id);
     if (!m || !movesCol) return;
+    if (m.loan) { const lo = loCfg(); toast("That's a payback. Delete it on the " + (lo ? lo.tab : "Move") + " tab."); return; }
     const b = balances();
     const keys = Object.keys(m.split || {});
     if (v && m.kind !== "out") {
@@ -1683,6 +1740,8 @@ details[open] summary::after{transform:rotate(45deg)}
     $("inNote").placeholder = nm("inNote", "Extra income");
     $("outBizLbl").textContent = nm("bizBill", "Business bill");
     $("planLumpLbl").textContent = "Share of " + LP() + " to your pots";
+    const lo = loCfg();
+    $("tabHo").textContent = lo ? lo.tab : "Move";
   }
   let state = { setup: null, moves: {}, personal: null };
   let firstRun = false;
@@ -2223,13 +2282,23 @@ details[open] summary::after{transform:rotate(45deg)}
         // Costs and paybacks for the move, and the cash bundles. cash, when there, replaces the bundles: id, name and start in cents.
         // items are costs: date, amount in cents, note, who me or them, how bank, cash or card, split half, me or them, pool for cash.
         // pays are paybacks: date, amount in cents, from them or me, how bank or cash, pool. Each one is keyed by this file's name, so it can't double up.
-        const items = Array.isArray(o.items) ? o.items : [], pays = Array.isArray(o.pays) ? o.pays : [];
+        // loan are paybacks to the business: date, amount in cents, to the id of the account, how bank or cash, pool. If one doesn't fit, none of the file goes in.
+        const items = Array.isArray(o.items) ? o.items : [], pays = Array.isArray(o.pays) ? o.pays : [], loan = Array.isArray(o.loan) ? o.loan : [];
         const cash = Array.isArray(o.cash) ? o.cash : null;
         const when = (x) => (isYmd(x.date) ? x.date : ymd(new Date(typeof o.at === "string" && !Number.isNaN(Date.parse(o.at)) ? o.at : Date.now())));
         const at = typeof o.at === "string" && !Number.isNaN(Date.parse(o.at)) ? new Date(o.at).toISOString() : new Date().toISOString();
-        let n = 0;
+        let n = 0, bad = "";
         const r = opSave(() => {
           hoEnsure();
+          loan.forEach((x, i) => {
+            const amt = Math.round(Number(x && x.amount));
+            if (!(amt > 0)) return;
+            const rec = { date: when(x), at: at, amount: amt, to: String(x.to || ""), how: x.how === "cash" ? "cash" : "bank" };
+            if (typeof x.pool === "string" && x.pool) rec.pool = x.pool;
+            bad = loPut("c" + id + "-" + i, rec);
+            if (bad) throw new Error("loan");
+            n += 1;
+          });
           if (cash) state.house.cash = cash.filter((c) => c && typeof c === "object").map((c, i) => ({ id: typeof c.id === "string" && c.id ? c.id : "c" + i, name: String(c.name || "Cash").slice(0, 30), start: Math.max(0, Math.round(Number(c.start) || 0)) }));
           items.forEach((x, i) => {
             const amt = Math.round(Number(x && x.amount));
@@ -2246,6 +2315,7 @@ details[open] summary::after{transform:rotate(45deg)}
             state.house.pays["p" + id + "-" + i] = rec; n += 1;
           });
         }, null);
+        if (bad) return "error: " + bad;
         // The message is worked out after the lines are counted.
         if (r === "ok") { const m = note || (n ? "Claude added " + n + (n === 1 ? " line" : " lines") + " to " + HOT() + "." : cash ? "Claude set your cash for " + HOT() + "." : ""); if (m) toast(m); }
         return r;
@@ -2424,7 +2494,7 @@ details[open] summary::after{transform:rotate(45deg)}
   }
 
   // Everything the app shows and everything it holds, as text, so it can be pasted into a chat in one go instead of screenshots.
-  const APP_VERSION = "11 Dec 2026, v19";
+  const APP_VERSION = "25 Dec 2026, v21";
   function allText(noData) {
     const out = [];
     const add = (x) => { if (x != null && String(x).trim() !== "") out.push(String(x)); };
@@ -2486,6 +2556,16 @@ details[open] summary::after{transform:rotate(45deg)}
       const mv = moves.slice().sort((x, y) => String(y.at).localeCompare(String(x.at)));
       add("History, newest first: " + (mv.map((m) => m.date + " " + m.kind + " " + money(m.amount) + " " + Object.keys(m.split || {}).map((k) => potName(k) + " " + money(m.split[k])).join(", ") + (m.taxMove && Number(m.taxMove.amount) > 0 ? ", tax moved " + money(m.taxMove.amount) : "") + (m.note ? ", " + m.note : "") + (m.void ? ", UNDONE" : "")).join(" // ") || "nothing"));
     } catch (e) { add("Business part failed: " + (e && e.message)); }
+    try {
+      const ls = loSums();
+      if (ls) {
+        gap();
+        add("PAYBACK, WHAT THE SCREEN SHOWS");
+        add(ls.title + ": " + money(ls.left) + " left to pay back, " + money(ls.paid) + " paid of " + money(ls.total) + ".");
+        add("Accounts: " + ls.parts.map((p) => p.name + " " + money(p.left) + " left, " + money(p.paid) + " paid of " + money(p.amount)).join(" // "));
+        add("Paid back so far: " + (loPays().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((x) => x.date + " " + money(hoAmt(x)) + " into " + ((ls.parts.find((p) => p.id === x.to) || {}).name || x.to) + ", from " + (hoHowOf(x) === "cash" ? "cash" : BK())).join(" // ") || "nothing"));
+      }
+    } catch (e) { add("Payback part failed: " + (e && e.message)); }
     try {
       const hs = hoSums();
       gap();
@@ -2681,6 +2761,11 @@ details[open] summary::after{transform:rotate(45deg)}
       try { persist(); } catch (e) {}
     }
   }
+  function grossSpent(from, to) {
+    let n = 0;
+    Object.values(P().spends || {}).forEach((x) => { if (x.date >= from && x.date <= to && x.kind !== "in") n += Number(x.amount) || 0; });
+    return n;
+  }
   function netSpent(from, to) {
     let n = 0;
     Object.values(P().spends || {}).forEach((x) => { if (x.date >= from && x.date <= to) n += signed(x); });
@@ -2703,8 +2788,9 @@ details[open] summary::after{transform:rotate(45deg)}
     if (t < p.start) return { pre: true, start: p.start, allow: meAllow(p.bills, mePay()) };
     const first = weekStartOf(p.start);
     const ws = weekStartOf(t);
-    let carry = 0, lastLeft = 0;
+    let carry = 0, lastLeft = 0, lastIn = 0;
     for (let w = first, n = 0; w < ws && n < 600; w = addDays(w, 7), n++) {
+      lastIn = carry;
       const x = allowFor(w) + carry - netSpent(w, addDays(w, 6));
       const nx = addDays(w, 7);
       lastLeft = x;
@@ -2715,7 +2801,8 @@ details[open] summary::after{transform:rotate(45deg)}
     const allow = allowFor(ws);
     const spent = netSpent(ws, addDays(ws, 6));
     const pw = addDays(ws, -7);
-    const prev = pw >= first ? { allow: allowFor(pw), spent: netSpent(pw, addDays(pw, 6)) } : null;
+    // Last week in full, so its line can say what he had and where it went: the week's money, what carried in, money in, spending.
+    const prev = pw >= first ? { allow: allowFor(pw), spent: netSpent(pw, addDays(pw, 6)), carryIn: lastIn, gross: grossSpent(pw, addDays(pw, 6)), left: lastLeft } : null;
     const roll = { left: prev ? Math.max(0, lastLeft) : 0, how: rollHow(ws), moved: rollMoved(ws) };
     return { pre: false, ws: ws, next: addDays(ws, 7), allow: allow, carry: carry, spent: spent, left: allow + carry - spent, prev: prev, roll: roll };
   }
@@ -3039,9 +3126,21 @@ details[open] summary::after{transform:rotate(45deg)}
       if (parts.length) { cats.textContent = "By category: " + parts.join(" · "); cats.hidden = false; }
     }
     if (st.prev) {
-      pv.textContent = "Last week you spent " + money(Math.max(0, st.prev.spent)) + " of " + money(st.prev.allow) + ".";
+      pv.textContent = prevLine(st);
       pv.hidden = false;
     }
+  }
+  // One line on last week that adds up with this week's carry: what he had, which is the week's money plus what carried in plus money in,
+  // what he spent, and what was left. Before v20 it said spent net of money in against the week's money alone, so a week with money
+  // carried in read as overspent even when money carried out of it, as on Fri 25 Dec 2026.
+  function prevLine(st) {
+    const pr = st.prev;
+    const had = pr.allow + (pr.carryIn || 0) + (pr.gross - pr.spent);
+    const head = "Last week you had " + money(had) + ", spent " + money(pr.gross);
+    if (pr.left < 0) return head + ", and went " + money(-pr.left) + " over, so it comes off this week.";
+    if (st.carry > 0) return head + ", and " + money(st.carry) + " carried over.";
+    if (pr.left > 0) return head + ", and " + money(pr.left) + " was left.";
+    return head + ", and nothing was left.";
   }
   function meRow(x) {
     const li = el("li", "hitem");
@@ -3468,8 +3567,168 @@ details[open] summary::after{transform:rotate(45deg)}
     const first = out[0] ? out[0].id : null;
     hoItems().forEach((x) => { if (hoWhoOf(x) !== "me" || hoHowOf(x) !== "cash") return; const r = by[x.pool] || by[first]; if (r) r.out += hoAmt(x); });
     hoPays().forEach((p) => { if (hoHowOf(p) !== "cash") return; const r = by[p.pool] || by[first]; if (!r) return; if (p.from === "them") r.back += hoAmt(p); else r.out += hoAmt(p); });
+    loPays().forEach((p) => { if (hoHowOf(p) !== "cash") return; const r = by[p.pool] || by[first]; if (r) r.out += hoAmt(p); });
     out.forEach((r) => { r.left = r.start - r.out + r.back; });
     return out;
+  }
+  // A loan from the business being paid back, on the same tab. It shows only when the private settings hold one: loan.title, loan.tab and
+  // loan.parts, each part an account the money goes back to: id trans or saver, amount in cents, and for savings the pots it came out of,
+  // in the order they fill, as fill: [{ id, amount }]. Paybacks live in house.loan, so every save, restore and update carries them.
+  // One from the bank touches nothing on Personal. One in cash comes off that cash bundle. One into savings also goes back into its pots
+  // as a line in the history marked loan, so the savings total still matches the bank, and the two are added and deleted together.
+  function loCfg() {
+    const l = cfg.loan;
+    if (!l || typeof l !== "object" || !Array.isArray(l.parts)) return null;
+    const parts = l.parts.filter((p) => p && typeof p === "object" && typeof p.id === "string" && p.id && Math.round(Number(p.amount)) > 0)
+      .map((p) => ({ id: p.id, name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : p.id === "saver" ? cap(SV()) : p.id === "trans" ? cap(TR()) : p.id, amount: Math.round(Number(p.amount)), fill: Array.isArray(p.fill) ? p.fill.filter((f) => f && typeof f.id === "string" && Math.round(Number(f.amount)) > 0) : [] }));
+    if (!parts.length) return null;
+    const say = (k, d) => (typeof l[k] === "string" && l[k].trim() ? l[k].trim() : d);
+    return { title: say("title", "Loan"), tab: say("tab", "Payback"), parts: parts };
+  }
+  const loPays = () => { const l = H().loan; return l && typeof l === "object" ? Object.keys(l).map((id) => Object.assign({ id: id }, l[id])).filter((x) => !x.void && hoAmt(x) > 0) : []; };
+  function loSums() {
+    const c = loCfg();
+    if (!c) return null;
+    const pays = loPays();
+    const parts = c.parts.map((p) => { const paid = pays.reduce((a, x) => a + (x.to === p.id ? hoAmt(x) : 0), 0); return Object.assign({}, p, { paid: paid, left: Math.max(0, p.amount - paid) }); });
+    const sum = (k) => parts.reduce((a, p) => a + p[k], 0);
+    return { title: c.title, tab: c.tab, parts: parts, total: sum("amount"), paid: sum("paid"), left: sum("left") };
+  }
+  // Which pots a payback into savings fills: each pot in turn up to what it lent, counting what earlier paybacks put in.
+  function loSplit(part, amt) {
+    const had = {};
+    Object.keys(state.moves || {}).forEach((k) => { const m = state.moves[k]; if (m && m.loan && !m.void) Object.keys(m.split || {}).forEach((p) => { had[p] = (had[p] || 0) + (Number(m.split[p]) || 0); }); });
+    const out = {};
+    let left = amt;
+    part.fill.forEach((f) => {
+      if (!pots().some((p) => p.id === f.id)) return;
+      const n = Math.min(left, Math.max(0, Math.round(Number(f.amount)) - (had[f.id] || 0)));
+      if (n > 0) { out[f.id] = n; left -= n; }
+    });
+    return left === 0 && amt > 0 ? out : null;
+  }
+  // Adds one payback to the saved data. Runs inside guarded or opSave, so it's all saved or none of it is. Says what's wrong, or nothing.
+  function loPut(id, rec) {
+    const s = loSums();
+    const part = s && s.parts.find((p) => p.id === rec.to);
+    if (!part) return "Pick which account it went into.";
+    if (hoAmt(rec) > part.left) return part.left > 0 ? "That's more than the " + money(part.left) + " left for " + part.name + "." : part.name + " is all paid back.";
+    hoEnsure();
+    if (!state.house.loan || typeof state.house.loan !== "object") state.house.loan = {};
+    state.house.loan[id] = rec;
+    const split = part.fill.length ? loSplit(part, hoAmt(rec)) : null;
+    if (split) state.moves["loan-" + id] = { date: rec.date, at: rec.at, kind: "in", amount: hoAmt(rec), split: split, note: s.title + " paid back", void: false, loan: id };
+    return "";
+  }
+  let loTo = "", loHow = "bank", loPool = "", loOpen = null, loShowMove = false;
+  function renderLo() {
+    const s = loSums();
+    $("loWrap").hidden = !s;
+    $("hoOld").hidden = !!s && !loShowMove;
+    if (!s) return;
+    $("loEyebrow").textContent = s.title + ", left to pay back";
+    $("loTotal").textContent = money(s.left);
+    $("loSub").textContent = s.left === 0 ? "All paid back." : s.paid > 0 ? "You've paid back " + money(s.paid) + " of " + money(s.total) + "." : "Nothing paid back yet.";
+    const ul = $("loParts");
+    ul.textContent = "";
+    s.parts.forEach((p, i) => {
+      const li = el("li", "pot");
+      li.style.setProperty("--c", cVar(COLORS[i % COLORS.length]));
+      const note = el("span", "note");
+      note.setAttribute("aria-hidden", "true");
+      const main = el("div", "pmain");
+      main.append(el("span", "pname", p.name), el("span", "pmeta", p.left === 0 ? "All paid back" : money(p.paid) + " paid of " + money(p.amount)));
+      li.append(note, main, el("span", "pbal", money(p.left)));
+      ul.append(li);
+    });
+    $("loBtn").hidden = s.left === 0;
+    if (s.left === 0) $("loForm").hidden = true;
+    const open = s.parts.filter((p) => p.left > 0);
+    if (open.length && !open.some((p) => p.id === loTo)) loTo = open[0].id;
+    const pools = hoPools();
+    if (!pools.length && loHow === "cash") loHow = "bank";
+    const chips = (id, picks, cur, set) => {
+      const box = $(id);
+      box.textContent = "";
+      picks.forEach((p) => {
+        const b = el("button", "chip", p.name);
+        b.type = "button";
+        b.setAttribute("aria-pressed", cur === p.id ? "true" : "false");
+        b.addEventListener("click", () => { set(p.id); renderLo(); });
+        box.append(b);
+      });
+    };
+    chips("loTo", open, loTo, (v) => { loTo = v; });
+    chips("loHow", [{ id: "bank", name: BKc() }].concat(pools.length ? [{ id: "cash", name: "Cash" }] : []), loHow, (v) => { loHow = v; });
+    const needPool = loHow === "cash" && pools.length > 1;
+    $("loPoolSet").hidden = !needPool;
+    if (needPool) { if (!pools.some((c) => c.id === loPool)) loPool = pools[0].id; chips("loPool", pools.map((c) => ({ id: c.id, name: hoPoolName(c.id) })), loPool, (v) => { loPool = v; }); }
+    const list = $("loList");
+    list.textContent = "";
+    const all = loPays().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at)) || String(b.id).localeCompare(String(a.id)));
+    if (!all.length) list.append(el("li", "hempty", "Nothing yet. Tap I paid some back when you move money over."));
+    all.forEach((x) => list.append(loRow(x, s)));
+    // What the partner still owes for the move stays in sight until it's square.
+    const h = hoSums();
+    $("loOwe").hidden = !h.n || h.owe === 0;
+    $("loOwe").textContent = h.owe > 0 ? HP() + " still owes you " + money(h.owe) + " for the move." : "You still owe " + HP() + " " + money(-h.owe) + " for the move.";
+    $("loMove").textContent = loShowMove ? "Hide the move costs" : "See the move costs";
+    $("loMove").setAttribute("aria-expanded", loShowMove ? "true" : "false");
+  }
+  function loRow(x, s) {
+    const li = el("li", "hitem");
+    const btn = el("button", "hrow");
+    btn.type = "button";
+    btn.setAttribute("aria-expanded", loOpen === x.id ? "true" : "false");
+    const part = s.parts.find((p) => p.id === x.to);
+    const left = el("div", "hleft"), right = el("div", "hright");
+    left.append(el("span", "htitle", "Into " + (part ? part.name : "the business")), el("span", "hsub", niceDate(x.date) + " · from " + (hoHowOf(x) === "cash" ? (hoPools().length ? hoPoolName(x.pool || hoPools()[0].id) : "cash") : BK())));
+    right.append(el("span", "hamt in", money(hoAmt(x))), el("span", "hdir", "paid back"));
+    btn.append(left, right);
+    btn.addEventListener("click", () => { loOpen = loOpen === x.id ? null : x.id; renderLo(); });
+    li.append(btn);
+    if (loOpen === x.id) {
+      const d = el("div", "hdetail");
+      const del = el("button", "btn small danger", "Delete");
+      del.type = "button";
+      del.addEventListener("click", () => {
+        const m = state.moves["loan-" + x.id];
+        const b = balances();
+        const short = m && !m.void ? Object.keys(m.split || {}).find((k) => (b[k] || 0) < m.split[k]) : null;
+        if (short) { toast("Can't delete that. " + potName(short) + " has already used some of it."); return; }
+        loOpen = null;
+        guarded(() => { delete state.house.loan[x.id]; delete state.moves["loan-" + x.id]; }).then(() => toast("Deleted.")).catch(failToast);
+      });
+      d.append(del);
+      li.append(d);
+    }
+    return li;
+  }
+  // A second tap straight after the first is ignored, so a double tap can't log it twice.
+  let loHold = false;
+  function loPay() {
+    if (loHold) return;
+    const amt = parseMoney($("loAmt").value);
+    if (!amt || amt <= 0) { hoShowErr("loErr", "Type how much, like 250."); return; }
+    const pools = hoPools();
+    const rec = { date: isYmd($("loDate").value) ? $("loDate").value : today(), at: new Date().toISOString(), amount: amt, to: loTo, how: loHow };
+    if (rec.date > today()) { hoShowErr("loErr", "Pick the day you paid it, not one still to come."); return; }
+    if (loHow === "cash" && pools.length) {
+      rec.pool = pools.length > 1 && pools.some((c) => c.id === loPool) ? loPool : pools[0].id;
+      const row = hoCashRows().find((r) => r.id === rec.pool);
+      if (row && amt > row.left) { hoShowErr("loErr", "There's only " + money(row.left) + " left in " + row.name + "."); return; }
+    }
+    let bad = "";
+    loHold = true;
+    setTimeout(() => { loHold = false; }, 1200);
+    guarded(() => { bad = loPut(newId(), rec); if (bad) throw new Error("bad"); })
+      .then(() => {
+        $("loAmt").value = ""; $("loDate").value = ""; hoShowErr("loErr", "");
+        $("loForm").hidden = true;
+        const s = loSums();
+        toast("Logged " + money(amt) + ". " + (s.left > 0 ? money(s.left) + " left to pay back." : "All paid back."));
+      })
+      .catch((e) => { loHold = false; if (bad) hoShowErr("loErr", bad); else failToast(e); });
   }
   let hoWho = "me", hoHow = "bank", hoPool = "", hoSplit = "half", hoOpen = null, hoPayFrom = "them", hoPayHow = "bank", hoPayPool = "", hoCashDraft = null;
   function hoChips(id, picks, cur, set) {
@@ -3498,6 +3757,7 @@ details[open] summary::after{transform:rotate(45deg)}
     if (needPayPool) { if (!pools.some((c) => c.id === hoPayPool)) hoPayPool = pools[0].id; hoChips("hoPayPool", pools.map((c) => ({ id: c.id, name: hoPoolName(c.id) })), hoPayPool, (v) => { hoPayPool = v; }); }
   }
   function renderHo() {
+    renderLo();
     const s = hoSums();
     $("hoEyebrow").textContent = HOT();
     $("hoTotal").textContent = money(s.total);
@@ -3681,6 +3941,14 @@ details[open] summary::after{transform:rotate(45deg)}
   $("hoAddForm").addEventListener("submit", (e) => { e.preventDefault(); hoAdd(); });
   $("hoPayForm").addEventListener("submit", (e) => { e.preventDefault(); hoPay(); });
   $("hoAddCash").addEventListener("click", hoAddCash);
+  $("loBtn").addEventListener("click", () => {
+    const f = $("loForm");
+    f.hidden = !f.hidden;
+    if (!f.hidden) { if (!$("loDate").value) $("loDate").value = today(); hoShowErr("loErr", ""); renderLo(); $("loAmt").focus(); }
+  });
+  $("loCancel").addEventListener("click", () => { $("loForm").hidden = true; });
+  $("loForm").addEventListener("submit", (e) => { e.preventDefault(); loPay(); });
+  $("loMove").addEventListener("click", () => { loShowMove = !loShowMove; renderLo(); });
   $("hoSaveSetup").addEventListener("click", hoSaveSetup);
 
   function showTab(which) {
