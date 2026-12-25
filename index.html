@@ -647,6 +647,10 @@ details[open] summary::after{transform:rotate(45deg)}
       <p class="sub" id="loOwe" hidden></p>
       <button class="btn ghost" id="loMove" type="button" aria-expanded="false" aria-controls="hoOld">See the move costs</button>
     </div>
+    <section id="loCashWrap" aria-labelledby="loCashH" hidden>
+      <h2 class="h" id="loCashH">Cash on hand</h2>
+      <ul class="pots" id="loCash"></ul>
+    </section>
     <div class="hoold" id="hoOld">
     <header>
       <p class="eyebrow" id="hoEyebrow">The move</p>
@@ -2494,7 +2498,7 @@ details[open] summary::after{transform:rotate(45deg)}
   }
 
   // Everything the app shows and everything it holds, as text, so it can be pasted into a chat in one go instead of screenshots.
-  const APP_VERSION = "25 Dec 2026, v21";
+  const APP_VERSION = "25 Dec 2026, v22";
   function allText(noData) {
     const out = [];
     const add = (x) => { if (x != null && String(x).trim() !== "") out.push(String(x)); };
@@ -2567,22 +2571,30 @@ details[open] summary::after{transform:rotate(45deg)}
       }
     } catch (e) { add("Payback part failed: " + (e && e.message)); }
     try {
-      const hs = hoSums();
-      gap();
-      add("MOVE, WHAT THE SCREEN SHOWS");
-      add(HOT() + ": " + tx("hoTotal"));
-      add(tx("hoSub"));
-      add(tx("hoOwe"));
-      Array.from($("hoRule").children).forEach((x) => add(x.textContent.replace(/\s+/g, " ").trim()));
-      const cr = hoCashRows();
-      if (cr.length) add("Cash on hand: " + cr.map((r) => r.name + " " + money(r.left) + " left of " + money(r.start)).join(" // "));
-      add("Everything so far: " + (rows("hoList").join(" // ") || "nothing"));
-      add(tx("hoBy"));
-      gap();
-      add("MOVE, THE NUMBERS BEHIND IT");
-      add("Total " + money(hs.total) + ", halves " + money(hs.half) + ", just yours " + money(hs.mine) + ", just " + HP() + "'s " + money(hs.theirs) + ". Your share " + money(hs.myShare) + ", " + HP() + "'s share " + money(hs.theirShare) + ". You paid " + money(hs.paidMe) + ", " + HP() + " paid " + money(hs.paidThem) + ". Paid back: " + HP() + " to you " + money(hs.backThem) + ", you to " + HP() + " " + money(hs.backMe) + ". Owed " + money(hs.owe) + (hs.owe < 0 ? " by you." : " to you."));
-      add("Costs, newest first: " + (hoItems().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at))).map((x) => x.date + " " + money(hoAmt(x)) + (x.note ? " " + x.note : "") + ", " + hoWhoName(hoWhoOf(x), true) + ", " + hoHowName(hoHowOf(x)) + (x.pool ? " " + hoPoolName(x.pool) : "") + ", " + hoSplitName(hoSplitOf(x))).join(" // ") || "nothing"));
-      add("Paid back, newest first: " + (hoPays().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((p) => p.date + " " + money(hoAmt(p)) + " " + (p.from === "them" ? HP() + " to you" : "you to " + HP()) + ", " + hoHowName(hoHowOf(p))).join(" // ") || "nothing"));
+      if (hoDone()) {
+        gap();
+        add("MOVE, CLOSED");
+        add("The move costs and who owes who are off the screen, move_done is set in the settings. The costs are still in the data.");
+        const cd = hoCashRows();
+        if (cd.length) add("Cash on hand: " + cd.map((r) => r.name + " " + money(r.left) + " left of " + money(r.start)).join(" // "));
+      } else {
+        const hs = hoSums();
+        gap();
+        add("MOVE, WHAT THE SCREEN SHOWS");
+        add(HOT() + ": " + tx("hoTotal"));
+        add(tx("hoSub"));
+        add(tx("hoOwe"));
+        Array.from($("hoRule").children).forEach((x) => add(x.textContent.replace(/\s+/g, " ").trim()));
+        const cr = hoCashRows();
+        if (cr.length) add("Cash on hand: " + cr.map((r) => r.name + " " + money(r.left) + " left of " + money(r.start)).join(" // "));
+        add("Everything so far: " + (rows("hoList").join(" // ") || "nothing"));
+        add(tx("hoBy"));
+        gap();
+        add("MOVE, THE NUMBERS BEHIND IT");
+        add("Total " + money(hs.total) + ", halves " + money(hs.half) + ", just yours " + money(hs.mine) + ", just " + HP() + "'s " + money(hs.theirs) + ". Your share " + money(hs.myShare) + ", " + HP() + "'s share " + money(hs.theirShare) + ". You paid " + money(hs.paidMe) + ", " + HP() + " paid " + money(hs.paidThem) + ". Paid back: " + HP() + " to you " + money(hs.backThem) + ", you to " + HP() + " " + money(hs.backMe) + ". Owed " + money(hs.owe) + (hs.owe < 0 ? " by you." : " to you."));
+        add("Costs, newest first: " + (hoItems().sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.at).localeCompare(String(a.at))).map((x) => x.date + " " + money(hoAmt(x)) + (x.note ? " " + x.note : "") + ", " + hoWhoName(hoWhoOf(x), true) + ", " + hoHowName(hoHowOf(x)) + (x.pool ? " " + hoPoolName(x.pool) : "") + ", " + hoSplitName(hoSplitOf(x))).join(" // ") || "nothing"));
+        add("Paid back, newest first: " + (hoPays().sort((a, b) => String(b.date).localeCompare(String(a.date))).map((p) => p.date + " " + money(hoAmt(p)) + " " + (p.from === "them" ? HP() + " to you" : "you to " + HP()) + ", " + hoHowName(hoHowOf(p))).join(" // ") || "nothing"));
+      }
     } catch (e) { add("Move part failed: " + (e && e.message)); }
     if (!noData) {
       gap();
@@ -3576,6 +3588,9 @@ details[open] summary::after{transform:rotate(45deg)}
   // in the order they fill, as fill: [{ id, amount }]. Paybacks live in house.loan, so every save, restore and update carries them.
   // One from the bank touches nothing on Personal. One in cash comes off that cash bundle. One into savings also goes back into its pots
   // as a line in the history marked loan, so the savings total still matches the bank, and the two are added and deleted together.
+  // The move is closed when the private settings hold move_done: he covers what was left himself, so the split with his partner and the
+  // move costs go off the screen for good. Nothing is deleted, the costs stay in house, and the cash on hand keeps showing by itself.
+  const hoDone = () => !!cfg.move_done;
   function loCfg() {
     const l = cfg.loan;
     if (!l || typeof l !== "object" || !Array.isArray(l.parts)) return null;
@@ -3624,7 +3639,7 @@ details[open] summary::after{transform:rotate(45deg)}
   function renderLo() {
     const s = loSums();
     $("loWrap").hidden = !s;
-    $("hoOld").hidden = !!s && !loShowMove;
+    $("hoOld").hidden = hoDone() || (!!s && !loShowMove);
     if (!s) return;
     $("loEyebrow").textContent = s.title + ", left to pay back";
     $("loTotal").textContent = money(s.left);
@@ -3670,7 +3685,8 @@ details[open] summary::after{transform:rotate(45deg)}
     all.forEach((x) => list.append(loRow(x, s)));
     // What the partner still owes for the move stays in sight until it's square.
     const h = hoSums();
-    $("loOwe").hidden = !h.n || h.owe === 0;
+    $("loOwe").hidden = hoDone() || !h.n || h.owe === 0;
+    $("loMove").hidden = hoDone();
     $("loOwe").textContent = h.owe > 0 ? HP() + " still owes you " + money(h.owe) + " for the move." : "You still owe " + HP() + " " + money(-h.owe) + " for the move.";
     $("loMove").textContent = loShowMove ? "Hide the move costs" : "See the move costs";
     $("loMove").setAttribute("aria-expanded", loShowMove ? "true" : "false");
@@ -3783,19 +3799,24 @@ details[open] summary::after{transform:rotate(45deg)}
     rule.hidden = !rule.childNodes.length;
     // Cash on hand.
     const rows = hoCashRows();
+    const cashList = (ul) => {
+      ul.textContent = "";
+      rows.forEach((r, i) => {
+        const li = el("li", "pot");
+        li.style.setProperty("--c", cVar(COLORS[i % COLORS.length]));
+        const note = el("span", "note");
+        note.setAttribute("aria-hidden", "true");
+        const main = el("div", "pmain");
+        main.append(el("span", "pname", r.name), el("span", "pmeta", "Started at " + money(r.start) + (r.out ? ", " + money(r.out) + " gone" : "") + (r.back ? ", " + money(r.back) + " back in" : "")));
+        li.append(note, main, el("span", "pbal", money(r.left)));
+        ul.append(li);
+      });
+    };
     $("hoCashWrap").hidden = !rows.length;
-    const ul = $("hoCash");
-    ul.textContent = "";
-    rows.forEach((r, i) => {
-      const li = el("li", "pot");
-      li.style.setProperty("--c", cVar(COLORS[i % COLORS.length]));
-      const note = el("span", "note");
-      note.setAttribute("aria-hidden", "true");
-      const main = el("div", "pmain");
-      main.append(el("span", "pname", r.name), el("span", "pmeta", "Started at " + money(r.start) + (r.out ? ", " + money(r.out) + " gone" : "") + (r.back ? ", " + money(r.back) + " back in" : "")));
-      li.append(note, main, el("span", "pbal", money(r.left)));
-      ul.append(li);
-    });
+    cashList($("hoCash"));
+    // With the move closed the cash is the one part of it still on the screen.
+    $("loCashWrap").hidden = !hoDone() || !rows.length;
+    cashList($("loCash"));
     // Everything so far, newest first, costs and paybacks together.
     const list = $("hoList");
     list.textContent = "";
